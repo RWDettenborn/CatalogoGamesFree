@@ -2,19 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:get_storage/get_storage.dart';
 
-import 'package:catalogo_games_free/core/utils.dart';
 import 'package:catalogo_games_free/models/game_detail_model.dart';
 import 'package:catalogo_games_free/models/game_model.dart';
 import 'package:catalogo_games_free/services/game_service.dart';
+import 'package:catalogo_games_free/utils/app_utils.dart';
 
-/// Opções de filtro (valor enviado à API -> rótulo exibido).
-const Map<String, String> kPlataformas = {
+const Map<String, String> platformOptions = {
   'all': 'Todas',
   'windows': 'Windows',
   'browser': 'Navegador',
 };
 
-const Map<String?, String> kCategorias = {
+const Map<String?, String> categoryOptions = {
   null: 'Todas',
   'shooter': 'Shooter',
   'mmorpg': 'MMORPG',
@@ -22,205 +21,220 @@ const Map<String?, String> kCategorias = {
   'racing': 'Racing',
 };
 
-const Map<String?, String> kOrdenacoes = {
+const Map<String?, String> sortOptions = {
   null: 'Padrão',
   'popularity': 'Popularidade',
   'alphabetical': 'Alfabética',
   'release-date': 'Lançamento',
 };
 
-/// Coordena requisições, carregamento, erros, lista, busca, filtros e favoritos.
 class GameController extends GetxController {
-  final GameService _service = GameService();
-  final GetStorage _storage = GetStorage();
-  static const String _chaveFavoritos = 'favoritos';
+  GameService gameService = GameService();
+  final GetStorage storage = GetStorage();
 
-  static GameController get to => Get.find<GameController>();
+  static const String favoritesKey = 'favoritos';
+  static const int pageSize = 24;
 
-  // ---------- Listagem ----------
-  final RxList<GameModel> jogos = <GameModel>[].obs;
-  final RxBool carregando = false.obs;
-  final RxnString erro = RxnString();
-  int _requisicaoAtual = 0;
+  var isLoading = false.obs;
+  final errorMessage = RxnString();
+  var listGamesObs = <GameModel>[].obs;
 
-  // ---------- Busca (local) ----------
-  final TextEditingController buscaController = TextEditingController();
-  final RxString busca = ''.obs;
+  final TextEditingController searchController = TextEditingController();
+  var searchText = ''.obs;
 
-  // ---------- Filtros / ordenação (cada um gera nova requisição) ----------
-  final RxString plataforma = 'all'.obs;
-  final RxnString categoria = RxnString();
-  final RxnString ordenacao = RxnString();
+  var platform = 'all'.obs;
+  final category = RxnString();
+  final sortBy = RxnString();
 
-  // ---------- Detalhes ----------
-  final Rxn<GameDetailModel> detalhe = Rxn<GameDetailModel>();
-  final RxBool carregandoDetalhe = false.obs;
-  final RxnString erroDetalhe = RxnString();
-  int? _idDetalhe;
-  int? get idDetalhe => _idDetalhe;
+  var currentPage = 1.obs;
 
-  // ---------- Favoritos ----------
-  final RxList<GameModel> favoritos = <GameModel>[].obs;
+  var isLoadingDetails = false.obs;
+  final errorDetails = RxnString();
+  final gameDetail = Rxn<GameDetailModel>();
+  int? detailsId;
+
+  var favorites = <GameModel>[].obs;
+
+  int _requestId = 0;
+
+  static GameController get game => Get.find();
 
   @override
   void onInit() {
     super.onInit();
-    _lerFavoritosSalvos();
-    carregarJogos();
+    _loadFavorites();
   }
 
   @override
   void onClose() {
-    buscaController.dispose();
+    searchController.dispose();
     super.onClose();
   }
 
-  String _msg(Object e) => e.toString().replaceFirst('Exception: ', '');
+  String _message(Object e) => e.toString().replaceFirst('Exception: ', '');
 
-  // =================== LISTAGEM ===================
-
-  Future<void> carregarJogos() async {
-    final req = ++_requisicaoAtual;
-    carregando.value = true;
-    erro.value = null;
+  Future<dynamic> listGames() async {
+    final requestId = ++_requestId;
+    isLoading.value = true;
+    errorMessage.value = null;
     try {
-      final lista = await _service.fetchGames(
-        platform: plataforma.value,
-        category: categoria.value,
-        sortBy: ordenacao.value,
+      var list = await gameService.fetchListGames(
+        platform: platform.value,
+        category: category.value,
+        sortBy: sortBy.value,
       );
-      if (req != _requisicaoAtual) return; // resposta antiga, ignora
-      jogos.assignAll(lista);
+      if (requestId != _requestId) return listGamesObs;
+      listGamesObs.value = list.listGames;
+      currentPage.value = 1;
     } catch (e) {
-      if (req != _requisicaoAtual) return;
-      erro.value = _msg(e);
-      jogos.clear();
+      if (requestId != _requestId) return listGamesObs;
+      errorMessage.value = _message(e);
+      listGamesObs.clear();
     } finally {
-      if (req == _requisicaoAtual) carregando.value = false;
+      if (requestId == _requestId) isLoading.value = false;
     }
+    return listGamesObs;
   }
 
-  // =================== BUSCA ===================
-
-  void atualizarBusca(String texto) => busca.value = texto;
-
-  void limparBusca() {
-    buscaController.clear();
-    busca.value = '';
+  void searchGames(String text) {
+    searchText.value = text;
+    currentPage.value = 1;
   }
 
-  /// Busca local, sem diferenciar maiúsculas/minúsculas.
-  List<GameModel> get jogosVisiveis {
-    final termo = busca.value.trim().toLowerCase();
-    if (termo.isEmpty) return jogos.toList();
-    return jogos.where((j) => j.title.toLowerCase().contains(termo)).toList();
+  void clearSearch() {
+    searchController.clear();
+    searchGames('');
   }
 
-  // =================== FILTROS ===================
-
-  bool get temFiltros =>
-      plataforma.value != 'all' ||
-      categoria.value != null ||
-      ordenacao.value != null;
-
-  void definirPlataforma(String valor) {
-    if (plataforma.value == valor) return;
-    plataforma.value = valor;
-    carregarJogos();
+  List<GameModel> get filteredGames {
+    final term = searchText.value.trim().toLowerCase();
+    if (term.isEmpty) return listGamesObs.toList();
+    return listGamesObs
+        .where((game) => game.title.toLowerCase().contains(term))
+        .toList();
   }
 
-  void definirCategoria(String? valor) {
-    if (categoria.value == valor) return;
-    categoria.value = valor;
-    carregarJogos();
+  int get totalPages {
+    final total = filteredGames.length;
+    if (total == 0) return 1;
+    return (total / pageSize).ceil();
   }
 
-  void definirOrdenacao(String? valor) {
-    if (ordenacao.value == valor) return;
-    ordenacao.value = valor;
-    carregarJogos();
+  int get page => currentPage.value.clamp(1, totalPages).toInt();
+
+  List<GameModel> get pagedGames {
+    final list = filteredGames;
+    final start = (page - 1) * pageSize;
+    if (start >= list.length) return [];
+    final end = (start + pageSize).clamp(0, list.length).toInt();
+    return list.sublist(start, end);
   }
 
-  void limparFiltros() {
-    if (!temFiltros) return;
-    plataforma.value = 'all';
-    categoria.value = null;
-    ordenacao.value = null;
-    carregarJogos();
+  int get firstItem => filteredGames.isEmpty ? 0 : (page - 1) * pageSize + 1;
+
+  int get lastItem => firstItem == 0 ? 0 : firstItem + pagedGames.length - 1;
+
+  void goToPage(int newPage) {
+    final target = newPage.clamp(1, totalPages).toInt();
+    if (target == currentPage.value) return;
+    currentPage.value = target;
   }
 
-  // =================== DETALHES ===================
+  bool get hasFilters =>
+      platform.value != 'all' || category.value != null || sortBy.value != null;
 
-  /// Sempre faz uma nova requisição GET /game?id=ID.
-  Future<void> carregarDetalhe(int id) async {
-    _idDetalhe = id;
-    detalhe.value = null;
-    erroDetalhe.value = null;
-    carregandoDetalhe.value = true;
+  void setPlatform(String value) {
+    if (platform.value == value) return;
+    platform.value = value;
+    listGames();
+  }
+
+  void setCategory(String? value) {
+    if (category.value == value) return;
+    category.value = value;
+    listGames();
+  }
+
+  void setSortBy(String? value) {
+    if (sortBy.value == value) return;
+    sortBy.value = value;
+    listGames();
+  }
+
+  void clearFilters() {
+    if (!hasFilters) return;
+    platform.value = 'all';
+    category.value = null;
+    sortBy.value = null;
+    listGames();
+  }
+
+  Future<void> gameDetails(int id) async {
+    detailsId = id;
+    gameDetail.value = null;
+    errorDetails.value = null;
+    isLoadingDetails.value = true;
     try {
-      final d = await _service.fetchGameById(id);
-      if (_idDetalhe != id) return;
-      detalhe.value = d;
+      var detail = await gameService.fetchGameDetails(id);
+      if (detailsId != id) return;
+      gameDetail.value = detail;
     } catch (e) {
-      if (_idDetalhe != id) return;
-      erroDetalhe.value = _msg(e);
+      if (detailsId != id) return;
+      errorDetails.value = _message(e);
     } finally {
-      if (_idDetalhe == id) carregandoDetalhe.value = false;
+      if (detailsId == id) isLoadingDetails.value = false;
     }
   }
 
-  // =================== FAVORITOS ===================
+  bool isFavorite(int id) => favorites.any((game) => game.id == id);
 
-  bool isFavorito(int id) => favoritos.any((f) => f.id == id);
-
-  void alternarFavorito(GameModel jogo) {
-    if (isFavorito(jogo.id)) {
-      removerFavorito(jogo.id);
+  void toggleFavorite(GameModel game) {
+    if (isFavorite(game.id)) {
+      removeFavorite(game.id);
     } else {
-      adicionarFavorito(jogo);
+      addFavorite(game);
     }
   }
 
-  void adicionarFavorito(GameModel jogo) {
-    if (isFavorito(jogo.id)) {
-      mostrarAviso('Já está nos favoritos', jogo.title, icone: Icons.info);
+  void addFavorite(GameModel game) {
+    if (isFavorite(game.id)) {
+      showMessage('Já está nos favoritos', game.title, icon: Icons.info);
       return;
     }
-    favoritos.add(jogo);
-    _salvarFavoritos();
-    mostrarAviso('Adicionado aos favoritos', jogo.title, icone: Icons.favorite);
+    favorites.add(game);
+    _saveFavorites();
+    showMessage('Adicionado aos favoritos', game.title, icon: Icons.favorite);
   }
 
-  void removerFavorito(int id) {
-    GameModel? removido;
-    for (final f in favoritos) {
-      if (f.id == id) {
-        removido = f;
+  void removeFavorite(int id) {
+    GameModel? removed;
+    for (final game in favorites) {
+      if (game.id == id) {
+        removed = game;
         break;
       }
     }
-    if (removido == null) return;
-    favoritos.removeWhere((f) => f.id == id);
-    _salvarFavoritos();
-    mostrarAviso('Removido dos favoritos', removido.title,
-        icone: Icons.heart_broken);
+    if (removed == null) return;
+    favorites.removeWhere((game) => game.id == id);
+    _saveFavorites();
+    showMessage('Removido dos favoritos', removed.title,
+        icon: Icons.heart_broken);
   }
 
-  // Extra: persistência com GetStorage (opcional no enunciado)
-  void _salvarFavoritos() {
+  void _saveFavorites() {
     try {
-      _storage.write(
-          _chaveFavoritos, favoritos.map((f) => f.toJson()).toList());
+      storage.write(favoritesKey, favorites.map((game) => game.toJson()).toList());
     } catch (_) {}
   }
 
-  void _lerFavoritosSalvos() {
+  void _loadFavorites() {
     try {
-      final dados = _storage.read(_chaveFavoritos);
-      if (dados is List) {
-        favoritos.assignAll(dados
+      final data = storage.read(favoritesKey);
+      if (data is List) {
+        favorites.value = data
             .whereType<Map>()
-            .map((m) => GameModel.fromJson(Map<String, dynamic>.from(m))));
+            .map((item) => GameModel.fromJson(Map<String, dynamic>.from(item)))
+            .toList();
       }
     } catch (_) {}
   }

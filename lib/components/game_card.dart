@@ -1,26 +1,22 @@
-import 'package:flutter/material.dart';
-import 'package:get/get.dart';
-
 import 'package:catalogo_games_free/components/game_image.dart';
 import 'package:catalogo_games_free/components/tag_chip.dart';
 import 'package:catalogo_games_free/controllers/game_controller.dart';
-import 'package:catalogo_games_free/core/app_theme.dart';
-import 'package:catalogo_games_free/core/utils.dart';
 import 'package:catalogo_games_free/models/game_model.dart';
+import 'package:catalogo_games_free/utils/app_theme.dart';
+import 'package:catalogo_games_free/utils/app_utils.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
-/// Componente reutilizável: recebe um jogo e mostra suas informações.
 class GameCard extends StatefulWidget {
-  final GameModel jogo;
+  final GameModel gameModel;
   final VoidCallback onTap;
-
-  /// Na tela de favoritos mostra o botão de remover.
-  final bool mostrarRemover;
+  final bool showRemove;
 
   const GameCard({
     super.key,
-    required this.jogo,
+    required this.gameModel,
     required this.onTap,
-    this.mostrarRemover = false,
+    this.showRemove = false,
   });
 
   @override
@@ -28,12 +24,12 @@ class GameCard extends StatefulWidget {
 }
 
 class _GameCardState extends State<GameCard> {
+  var controller = GameController.game;
   bool _hover = false;
 
   @override
   Widget build(BuildContext context) {
-    final jogo = widget.jogo;
-    final c = GameController.to;
+    final game = widget.gameModel;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -74,28 +70,32 @@ class _GameCardState extends State<GameCard> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        GameImage(url: jogo.thumbnail),
+                        GameImage(image: game.thumbnail),
                         Positioned(
                           top: 8,
                           right: 8,
-                          child: widget.mostrarRemover
-                              ? _BotaoRedondo(
-                                  icone: Icons.delete_outline,
-                                  cor: AppColors.danger,
+                          child: widget.showRemove
+                              ? _RoundButton(
+                                  icon: Icons.delete_outline,
+                                  color: AppColors.danger,
                                   tooltip: 'Remover dos favoritos',
-                                  onTap: () => c.removerFavorito(jogo.id),
+                                  onTap: () =>
+                                      controller.removeFavorite(game.id),
                                 )
                               : Obx(() {
-                                  final fav = c.isFavorito(jogo.id);
-                                  return _BotaoRedondo(
-                                    icone: fav
+                                  final favorite =
+                                      controller.isFavorite(game.id);
+                                  return _RoundButton(
+                                    icon: favorite
                                         ? Icons.favorite
                                         : Icons.favorite_border,
-                                    cor: fav ? AppColors.danger : Colors.white,
-                                    tooltip: fav
+                                    color: favorite
+                                        ? AppColors.danger
+                                        : Colors.white,
+                                    tooltip: favorite
                                         ? 'Remover dos favoritos'
                                         : 'Adicionar aos favoritos',
-                                    onTap: () => c.alternarFavorito(jogo),
+                                    onTap: () => controller.toggleFavorite(game),
                                   );
                                 }),
                         ),
@@ -110,7 +110,7 @@ class _GameCardState extends State<GameCard> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            jogo.title,
+                            game.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -121,11 +121,11 @@ class _GameCardState extends State<GameCard> {
                           ),
                           Row(
                             children: [
-                              Flexible(child: TagChip(texto: jogo.genre)),
+                              Flexible(child: TagChip(text: game.genre)),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  jogo.platform,
+                                  game.platform,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -135,7 +135,7 @@ class _GameCardState extends State<GameCard> {
                                 ),
                               ),
                               Icon(
-                                iconePlataforma(jogo.platform),
+                                platformIcon(game.platform),
                                 size: 16,
                                 color: AppColors.textSecondary,
                               ),
@@ -155,15 +155,15 @@ class _GameCardState extends State<GameCard> {
   }
 }
 
-class _BotaoRedondo extends StatelessWidget {
-  final IconData icone;
-  final Color cor;
+class _RoundButton extends StatelessWidget {
+  final IconData icon;
+  final Color color;
   final String tooltip;
   final VoidCallback onTap;
 
-  const _BotaoRedondo({
-    required this.icone,
-    required this.cor,
+  const _RoundButton({
+    required this.icon,
+    required this.color,
     required this.tooltip,
     required this.onTap,
   });
@@ -180,7 +180,7 @@ class _BotaoRedondo extends StatelessWidget {
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(7),
-            child: Icon(icone, size: 18, color: cor),
+            child: Icon(icon, size: 18, color: color),
           ),
         ),
       ),

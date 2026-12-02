@@ -1,4 +1,3 @@
-/// Jogo retornado pela listagem: GET /games
 class GameModel {
   final int id;
   final String title;
@@ -12,37 +11,33 @@ class GameModel {
   final String releaseDate;
   final String profileUrl;
 
-  GameModel({
-    required this.id,
-    required this.title,
-    required this.thumbnail,
-    required this.shortDescription,
-    required this.gameUrl,
-    required this.genre,
-    required this.platform,
-    required this.publisher,
-    required this.developer,
-    required this.releaseDate,
-    required this.profileUrl,
-  });
+  GameModel(
+    this.id,
+    this.title,
+    this.thumbnail,
+    this.shortDescription,
+    this.gameUrl,
+    this.genre,
+    this.platform,
+    this.publisher,
+    this.developer,
+    this.releaseDate,
+    this.profileUrl,
+  );
 
-  factory GameModel.fromJson(Map<String, dynamic> json) {
-    return GameModel(
-      id: toInt(json['id']),
-      title: toStr(json['title']),
-      thumbnail: toStr(json['thumbnail']),
-      shortDescription: toStr(json['short_description']),
-      gameUrl: toStr(json['game_url']),
-      genre: toStr(json['genre']),
-      platform: toStr(json['platform']),
-      publisher: toStr(json['publisher']),
-      developer: toStr(json['developer']),
-      releaseDate: toStr(json['release_date']),
-      profileUrl: toStr(json['freetogame_profile_url']),
-    );
-  }
+  GameModel.fromJson(Map<String, dynamic> json)
+      : id = parseInt(json['id']),
+        title = parseString(json['title']),
+        thumbnail = parseString(json['thumbnail']),
+        shortDescription = parseString(json['short_description']),
+        gameUrl = parseString(json['game_url']),
+        genre = parseString(json['genre']),
+        platform = parseString(json['platform']),
+        publisher = parseString(json['publisher']),
+        developer = parseString(json['developer']),
+        releaseDate = parseString(json['release_date']),
+        profileUrl = parseString(json['freetogame_profile_url']);
 
-  /// Usado para salvar os favoritos localmente (GetStorage).
   Map<String, dynamic> toJson() => {
         'id': id,
         'title': title,
@@ -57,7 +52,9 @@ class GameModel {
         'freetogame_profile_url': profileUrl,
       };
 
-  static int toInt(dynamic v) => v is int ? v : int.tryParse('$v') ?? 0;
+  static int parseInt(dynamic value) =>
+      value is int ? value : int.tryParse('$value') ?? 0;
 
-  static String toStr(dynamic v) => v == null ? '' : v.toString().trim();
+  static String parseString(dynamic value) =>
+      value == null ? '' : value.toString().trim();
 }

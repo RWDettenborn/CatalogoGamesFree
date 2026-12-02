@@ -8,30 +8,28 @@ import 'package:catalogo_games_free/components/source_footer.dart';
 import 'package:catalogo_games_free/components/state_views.dart';
 import 'package:catalogo_games_free/components/tag_chip.dart';
 import 'package:catalogo_games_free/controllers/game_controller.dart';
-import 'package:catalogo_games_free/core/app_theme.dart';
-import 'package:catalogo_games_free/core/utils.dart';
+import 'package:catalogo_games_free/utils/app_theme.dart';
+import 'package:catalogo_games_free/utils/app_utils.dart';
 import 'package:catalogo_games_free/models/game_detail_model.dart';
 import 'package:catalogo_games_free/models/game_model.dart';
 
-/// Tela de detalhes: faz uma NOVA requisição GET /game?id=ID.
-class GameDetailPage extends StatefulWidget {
-  final GameModel jogo;
+class GameDetails extends StatefulWidget {
+  final GameModel gameModel;
 
-  const GameDetailPage({super.key, required this.jogo});
+  const GameDetails({super.key, required this.gameModel});
 
   @override
-  State<GameDetailPage> createState() => _GameDetailPageState();
+  State<GameDetails> createState() => _GameDetailsState();
 }
 
-class _GameDetailPageState extends State<GameDetailPage> {
-  final GameController c = GameController.to;
+class _GameDetailsState extends State<GameDetails> {
+  var controller = GameController.game;
 
   @override
   void initState() {
     super.initState();
-    // Executa após o primeiro frame para não alterar estado durante o build
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) c.carregarDetalhe(widget.jogo.id);
+      if (mounted) controller.gameDetails(widget.gameModel.id);
     });
   }
 
@@ -45,21 +43,21 @@ class _GameDetailPageState extends State<GameDetailPage> {
           onPressed: () => Get.back(),
         ),
         title: Text(
-          widget.jogo.title,
+          widget.gameModel.title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
           Obx(() {
-            final fav = c.isFavorito(widget.jogo.id);
+            final favorite = controller.isFavorite(widget.gameModel.id);
             return IconButton(
-              tooltip: fav ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
+              tooltip: favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
               icon: Icon(
-                fav ? Icons.favorite : Icons.favorite_border,
-                color: fav ? AppColors.danger : null,
+                favorite ? Icons.favorite : Icons.favorite_border,
+                color: favorite ? AppColors.danger : null,
               ),
-              onPressed: () => c.alternarFavorito(
-                  c.detalhe.value?.toGameModel() ?? widget.jogo),
+              onPressed: () => controller.toggleFavorite(
+                  controller.gameDetail.value?.toGameModel() ?? widget.gameModel),
             );
           }),
           const SizedBox(width: 8),
@@ -67,38 +65,37 @@ class _GameDetailPageState extends State<GameDetailPage> {
       ),
       bottomNavigationBar: const SourceFooter(),
       body: Obx(() {
-        final carregando = c.carregandoDetalhe.value;
-        final erro = c.erroDetalhe.value;
-        final d = c.detalhe.value;
-        const carregandoView =
-            LoadingView(mensagem: 'Carregando detalhes do jogo...');
+        final loading = controller.isLoadingDetails.value;
+        final error = controller.errorDetails.value;
+        final d = controller.gameDetail.value;
+        const loadingView =
+            LoadingView(message: 'Carregando detalhes do jogo...');
 
-        // Estado ainda é de outro jogo (antes da requisição começar)
-        if (carregando || c.idDetalhe != widget.jogo.id) {
-          return carregandoView;
+        if (loading || controller.detailsId != widget.gameModel.id) {
+          return loadingView;
         }
-        if (erro != null) {
-          return MessageView.erro(
-            erro,
-            () => c.carregarDetalhe(widget.jogo.id),
+        if (error != null) {
+          return MessageView.error(
+            error,
+            () => controller.gameDetails(widget.gameModel.id),
           );
         }
-        if (d == null) return carregandoView;
-        return _Conteudo(d: d);
+        if (d == null) return loadingView;
+        return _DetailsContent(d: d);
       }),
     );
   }
 }
 
-class _Conteudo extends StatelessWidget {
+class _DetailsContent extends StatelessWidget {
   final GameDetailModel d;
-  const _Conteudo({required this.d});
+  const _DetailsContent({required this.d});
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final largo = constraints.maxWidth >= 920;
+        final wide = constraints.maxWidth >= 920;
 
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
@@ -108,25 +105,25 @@ class _Conteudo extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _Cabecalho(d: d),
+                  _DetailsHeader(d: d),
                   const SizedBox(height: 20),
-                  if (largo)
+                  if (wide)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(child: _ColunaPrincipal(d: d)),
+                        Expanded(child: _MainColumn(d: d)),
                         const SizedBox(width: 24),
-                        SizedBox(width: 360, child: _PainelInfo(d: d)),
+                        SizedBox(width: 360, child: _InfoPanel(d: d)),
                       ],
                     )
                   else ...[
-                    _Galeria(d: d),
+                    _Gallery(d: d),
                     const SizedBox(height: 20),
-                    _PainelInfo(d: d),
+                    _InfoPanel(d: d),
                     const SizedBox(height: 24),
-                    _Sobre(d: d),
+                    _AboutSection(d: d),
                     const SizedBox(height: 24),
-                    _Requisitos(d: d),
+                    _RequirementsSection(d: d),
                   ],
                 ],
               ),
@@ -138,9 +135,9 @@ class _Conteudo extends StatelessWidget {
   }
 }
 
-class _Cabecalho extends StatelessWidget {
+class _DetailsHeader extends StatelessWidget {
   final GameDetailModel d;
-  const _Cabecalho({required this.d});
+  const _DetailsHeader({required this.d});
 
   @override
   Widget build(BuildContext context) {
@@ -168,17 +165,15 @@ class _Cabecalho extends StatelessWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            TagChip(texto: d.genre, icone: Icons.category),
-            TagChip(
-              texto: d.platform,
-              icone: iconePlataforma(d.platform),
-              cor: AppColors.textSecondary,
+            TagChip(text: d.genre, icon: Icons.category),
+            TagChip(text: d.platform,
+              icon: platformIcon(d.platform),
+              color: AppColors.textSecondary,
             ),
             if (d.status.isNotEmpty)
-              TagChip(
-                texto: d.status,
-                icone: Icons.circle,
-                cor: AppColors.play,
+              TagChip(text: d.status,
+                icon: Icons.circle,
+                color: AppColors.play,
               ),
           ],
         ),
@@ -187,45 +182,44 @@ class _Cabecalho extends StatelessWidget {
   }
 }
 
-class _ColunaPrincipal extends StatelessWidget {
+class _MainColumn extends StatelessWidget {
   final GameDetailModel d;
-  const _ColunaPrincipal({required this.d});
+  const _MainColumn({required this.d});
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _Galeria(d: d),
+        _Gallery(d: d),
         const SizedBox(height: 28),
-        _Sobre(d: d),
+        _AboutSection(d: d),
         const SizedBox(height: 28),
-        _Requisitos(d: d),
+        _RequirementsSection(d: d),
       ],
     );
   }
 }
 
-/// Imagem principal + miniaturas das screenshots (estilo Steam).
-class _Galeria extends StatefulWidget {
+class _Gallery extends StatefulWidget {
   final GameDetailModel d;
-  const _Galeria({required this.d});
+  const _Gallery({required this.d});
 
   @override
-  State<_Galeria> createState() => _GaleriaState();
+  State<_Gallery> createState() => _GalleryState();
 }
 
-class _GaleriaState extends State<_Galeria> {
-  int _selecionada = 0;
+class _GalleryState extends State<_Gallery> {
+  int _selected = 0;
 
-  List<String> get _imagens => widget.d.screenshots.isNotEmpty
+  List<String> get _images => widget.d.screenshots.isNotEmpty
       ? widget.d.screenshots
       : [widget.d.thumbnail];
 
   @override
   Widget build(BuildContext context) {
-    final imagens = _imagens;
-    final atual = imagens[_selecionada.clamp(0, imagens.length - 1).toInt()];
+    final images = _images;
+    final current = images[_selected.clamp(0, images.length - 1).toInt()];
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -234,10 +228,10 @@ class _GaleriaState extends State<_Galeria> {
           borderRadius: BorderRadius.circular(12),
           child: AspectRatio(
             aspectRatio: 16 / 9,
-            child: GameImage(url: atual, iconSize: 64),
+            child: GameImage(image: current, iconSize: 64),
           ),
         ),
-        if (imagens.length > 1) ...[
+        if (images.length > 1) ...[
           const SizedBox(height: 10),
           SizedBox(
             height: 70,
@@ -251,15 +245,15 @@ class _GaleriaState extends State<_Galeria> {
               ),
               child: ListView.builder(
                 scrollDirection: Axis.horizontal,
-                itemCount: imagens.length,
+                itemCount: images.length,
                 itemBuilder: (context, i) {
-                  final ativo = i == _selecionada;
+                  final ativo = i == _selected;
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: MouseRegion(
                       cursor: SystemMouseCursors.click,
                       child: GestureDetector(
-                        onTap: () => setState(() => _selecionada = i),
+                        onTap: () => setState(() => _selected = i),
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 180),
                           width: 124,
@@ -277,7 +271,7 @@ class _GaleriaState extends State<_Galeria> {
                             opacity: ativo ? 1 : 0.6,
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(5),
-                              child: GameImage(url: imagens[i], iconSize: 20),
+                              child: GameImage(image: images[i], iconSize: 20),
                             ),
                           ),
                         ),
@@ -294,10 +288,10 @@ class _GaleriaState extends State<_Galeria> {
   }
 }
 
-class _Secao extends StatelessWidget {
-  final String titulo;
+class _Section extends StatelessWidget {
+  final String title;
   final Widget child;
-  const _Secao({required this.titulo, required this.child});
+  const _Section({required this.title, required this.child});
 
   @override
   Widget build(BuildContext context) {
@@ -305,7 +299,7 @@ class _Secao extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          titulo.toUpperCase(),
+          title.toUpperCase(),
           style: const TextStyle(
             color: AppColors.textPrimary,
             fontSize: 14,
@@ -322,21 +316,21 @@ class _Secao extends StatelessWidget {
   }
 }
 
-class _Sobre extends StatelessWidget {
+class _AboutSection extends StatelessWidget {
   final GameDetailModel d;
-  const _Sobre({required this.d});
+  const _AboutSection({required this.d});
 
   @override
   Widget build(BuildContext context) {
-    final texto = d.description.isNotEmpty
+    final text = d.description.isNotEmpty
         ? d.description
         : (d.shortDescription.isNotEmpty
             ? d.shortDescription
             : 'Descrição não informada pela API.');
-    return _Secao(
-      titulo: 'Sobre o jogo',
+    return _Section(
+      title: 'Sobre o jogo',
       child: SelectableText(
-        texto,
+        text,
         style: const TextStyle(
           color: Color(0xFFC6D0DC),
           fontSize: 15,
@@ -347,15 +341,15 @@ class _Sobre extends StatelessWidget {
   }
 }
 
-class _Requisitos extends StatelessWidget {
+class _RequirementsSection extends StatelessWidget {
   final GameDetailModel d;
-  const _Requisitos({required this.d});
+  const _RequirementsSection({required this.d});
 
   @override
   Widget build(BuildContext context) {
     final req = d.requirements;
-    return _Secao(
-      titulo: 'Requisitos mínimos do sistema',
+    return _Section(
+      title: 'Requisitos mínimos do sistema',
       child: (req == null || req.isEmpty)
           ? Container(
               width: double.infinity,
@@ -388,7 +382,7 @@ class _Requisitos extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  for (var i = 0; i < req.itens.length; i++)
+                  for (var i = 0; i < req.items.length; i++)
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 12),
@@ -404,7 +398,7 @@ class _Requisitos extends StatelessWidget {
                           SizedBox(
                             width: 150,
                             child: Text(
-                              req.itens[i].key,
+                              req.items[i].key,
                               style: const TextStyle(
                                 color: AppColors.textSecondary,
                                 fontWeight: FontWeight.w600,
@@ -413,7 +407,7 @@ class _Requisitos extends StatelessWidget {
                           ),
                           Expanded(
                             child: Text(
-                              req.itens[i].value,
+                              req.items[i].value,
                               style: const TextStyle(
                                   color: AppColors.textPrimary),
                             ),
@@ -428,14 +422,13 @@ class _Requisitos extends StatelessWidget {
   }
 }
 
-/// Painel lateral: capa, dados do jogo, "Jogar grátis" e favoritos.
-class _PainelInfo extends StatelessWidget {
+class _InfoPanel extends StatelessWidget {
   final GameDetailModel d;
-  const _PainelInfo({required this.d});
+  const _InfoPanel({required this.d});
 
   @override
   Widget build(BuildContext context) {
-    final c = GameController.to;
+    var controller = GameController.game;
 
     return Container(
       decoration: BoxDecoration(
@@ -449,7 +442,7 @@ class _PainelInfo extends StatelessWidget {
         children: [
           AspectRatio(
             aspectRatio: 16 / 9,
-            child: GameImage(url: d.thumbnail),
+            child: GameImage(image: d.thumbnail),
           ),
           Padding(
             padding: const EdgeInsets.all(16),
@@ -464,14 +457,13 @@ class _PainelInfo extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                 ],
-                _LinhaInfo(rotulo: 'Gênero', valor: d.genre),
-                _LinhaInfo(rotulo: 'Plataforma', valor: d.platform),
-                _LinhaInfo(rotulo: 'Desenvolvedora', valor: d.developer),
-                _LinhaInfo(rotulo: 'Publicadora', valor: d.publisher),
-                _LinhaInfo(
-                    rotulo: 'Lançamento', valor: formatarData(d.releaseDate)),
+                _InfoRow(label: 'Gênero', value: d.genre),
+                _InfoRow(label: 'Plataforma', value: d.platform),
+                _InfoRow(label: 'Desenvolvedora', value: d.developer),
+                _InfoRow(label: 'Publicadora', value: d.publisher),
+                _InfoRow(
+                    label: 'Lançamento', value: formatDate(d.releaseDate)),
                 const SizedBox(height: 18),
-                // Preço "Gratuito" no estilo loja
                 Row(
                   children: [
                     const Text(
@@ -483,13 +475,12 @@ class _PainelInfo extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    TagChip(
-                        texto: 'FREE TO PLAY', cor: AppColors.play),
+                    TagChip(text: 'FREE TO PLAY', color: AppColors.play),
                   ],
                 ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
-                  onPressed: () => abrirLink(d.gameUrl),
+                  onPressed: () => openLink(d.gameUrl),
                   icon: const Icon(Icons.play_arrow_rounded),
                   label: const Text('Jogar grátis'),
                   style: FilledButton.styleFrom(
@@ -504,22 +495,22 @@ class _PainelInfo extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Obx(() {
-                  final fav = c.isFavorito(d.id);
+                  final favorite = controller.isFavorite(d.id);
                   return OutlinedButton.icon(
-                    onPressed: () => fav
-                        ? c.removerFavorito(d.id)
-                        : c.adicionarFavorito(d.toGameModel()),
+                    onPressed: () => favorite
+                        ? controller.removeFavorite(d.id)
+                        : controller.addFavorite(d.toGameModel()),
                     icon: Icon(
-                      fav ? Icons.favorite : Icons.favorite_border,
-                      color: fav ? AppColors.danger : AppColors.textPrimary,
+                      favorite ? Icons.favorite : Icons.favorite_border,
+                      color: favorite ? AppColors.danger : AppColors.textPrimary,
                     ),
                     label: Text(
-                      fav ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
+                      favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos',
                     ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.textPrimary,
                       side: BorderSide(
-                        color: fav ? AppColors.danger : AppColors.border,
+                        color: favorite ? AppColors.danger : AppColors.border,
                       ),
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
@@ -530,7 +521,7 @@ class _PainelInfo extends StatelessWidget {
                 if (d.profileUrl.isNotEmpty) ...[
                   const SizedBox(height: 6),
                   TextButton.icon(
-                    onPressed: () => abrirLink(d.profileUrl),
+                    onPressed: () => openLink(d.profileUrl),
                     icon: const Icon(Icons.open_in_new, size: 18),
                     label: const Text('Ver no FreeToGame.com'),
                   ),
@@ -544,10 +535,10 @@ class _PainelInfo extends StatelessWidget {
   }
 }
 
-class _LinhaInfo extends StatelessWidget {
-  final String rotulo;
-  final String valor;
-  const _LinhaInfo({required this.rotulo, required this.valor});
+class _InfoRow extends StatelessWidget {
+  final String label;
+  final String value;
+  const _InfoRow({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
@@ -559,13 +550,13 @@ class _LinhaInfo extends StatelessWidget {
           SizedBox(
             width: 118,
             child: Text(
-              rotulo,
+              label,
               style: const TextStyle(color: AppColors.textSecondary),
             ),
           ),
           Expanded(
             child: Text(
-              valor.isEmpty ? 'Não informado' : valor,
+              value.isEmpty ? 'Não informado' : value,
               style: const TextStyle(
                 color: AppColors.textPrimary,
                 fontWeight: FontWeight.w600,

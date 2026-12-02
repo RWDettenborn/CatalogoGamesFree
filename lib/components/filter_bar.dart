@@ -1,17 +1,14 @@
+import 'package:catalogo_games_free/controllers/game_controller.dart';
+import 'package:catalogo_games_free/utils/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import 'package:catalogo_games_free/controllers/game_controller.dart';
-import 'package:catalogo_games_free/core/app_theme.dart';
-
-/// Filtros por plataforma e categoria + ordenação.
-/// Cada seleção dispara uma nova requisição GET /games.
 class FilterBar extends StatelessWidget {
   const FilterBar({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final c = GameController.to;
+    var controller = GameController.game;
 
     return Obx(
       () => Container(
@@ -37,9 +34,11 @@ class FilterBar extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                if (c.temFiltros)
+                if (controller.hasFilters)
                   TextButton.icon(
-                    onPressed: c.carregando.value ? null : c.limparFiltros,
+                    onPressed: controller.isLoading.value
+                        ? null
+                        : controller.clearFilters,
                     icon: const Icon(Icons.filter_alt_off, size: 18),
                     label: const Text('Limpar filtros'),
                   ),
@@ -50,33 +49,33 @@ class FilterBar extends StatelessWidget {
               spacing: 28,
               runSpacing: 12,
               children: [
-                _Grupo(
-                  titulo: 'Plataforma',
-                  opcoes: kPlataformas.entries
-                      .map((e) => _Opcao(
-                            rotulo: e.value,
-                            selecionado: c.plataforma.value == e.key,
-                            onTap: () => c.definirPlataforma(e.key),
+                _FilterGroup(
+                  title: 'Plataforma',
+                  options: platformOptions.entries
+                      .map((item) => _FilterOption(
+                            label: item.value,
+                            selected: controller.platform.value == item.key,
+                            onTap: () => controller.setPlatform(item.key),
                           ))
                       .toList(),
                 ),
-                _Grupo(
-                  titulo: 'Categoria',
-                  opcoes: kCategorias.entries
-                      .map((e) => _Opcao(
-                            rotulo: e.value,
-                            selecionado: c.categoria.value == e.key,
-                            onTap: () => c.definirCategoria(e.key),
+                _FilterGroup(
+                  title: 'Categoria',
+                  options: categoryOptions.entries
+                      .map((item) => _FilterOption(
+                            label: item.value,
+                            selected: controller.category.value == item.key,
+                            onTap: () => controller.setCategory(item.key),
                           ))
                       .toList(),
                 ),
-                _Grupo(
-                  titulo: 'Ordenar por',
-                  opcoes: kOrdenacoes.entries
-                      .map((e) => _Opcao(
-                            rotulo: e.value,
-                            selecionado: c.ordenacao.value == e.key,
-                            onTap: () => c.definirOrdenacao(e.key),
+                _FilterGroup(
+                  title: 'Ordenar por',
+                  options: sortOptions.entries
+                      .map((item) => _FilterOption(
+                            label: item.value,
+                            selected: controller.sortBy.value == item.key,
+                            onTap: () => controller.setSortBy(item.key),
                           ))
                       .toList(),
                 ),
@@ -89,18 +88,23 @@ class FilterBar extends StatelessWidget {
   }
 }
 
-class _Opcao {
-  final String rotulo;
-  final bool selecionado;
+class _FilterOption {
+  final String label;
+  final bool selected;
   final VoidCallback onTap;
-  _Opcao({required this.rotulo, required this.selecionado, required this.onTap});
+
+  _FilterOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
 }
 
-class _Grupo extends StatelessWidget {
-  final String titulo;
-  final List<_Opcao> opcoes;
+class _FilterGroup extends StatelessWidget {
+  final String title;
+  final List<_FilterOption> options;
 
-  const _Grupo({required this.titulo, required this.opcoes});
+  const _FilterGroup({required this.title, required this.options});
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +113,7 @@ class _Grupo extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          titulo.toUpperCase(),
+          title.toUpperCase(),
           style: const TextStyle(
             color: AppColors.textSecondary,
             fontSize: 11,
@@ -121,25 +125,26 @@ class _Grupo extends StatelessWidget {
         Wrap(
           spacing: 6,
           runSpacing: 6,
-          children: opcoes
-              .map((o) => ChoiceChip(
-                    label: Text(o.rotulo),
-                    selected: o.selecionado,
+          children: options
+              .map((option) => ChoiceChip(
+                    label: Text(option.label),
+                    selected: option.selected,
                     showCheckmark: false,
-                    onSelected: (_) => o.onTap(),
+                    onSelected: (_) => option.onTap(),
                     selectedColor: AppColors.accent,
                     backgroundColor: AppColors.card,
                     side: BorderSide(
-                      color: o.selecionado
+                      color: option.selected
                           ? AppColors.accent
                           : AppColors.border,
                     ),
                     labelStyle: TextStyle(
-                      color: o.selecionado
+                      color: option.selected
                           ? Colors.white
                           : AppColors.textPrimary,
-                      fontWeight:
-                          o.selecionado ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: option.selected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
                       fontSize: 13,
                     ),
                     shape: RoundedRectangleBorder(

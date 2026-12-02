@@ -1,9 +1,7 @@
+import 'package:catalogo_games_free/utils/app_theme.dart';
+import 'package:catalogo_games_free/utils/app_utils.dart';
 import 'package:flutter/material.dart';
 
-import 'package:catalogo_games_free/core/app_theme.dart';
-import 'package:catalogo_games_free/core/utils.dart';
-
-/// Identificação da fonte dos dados com link ativo para FreeToGame.com.
 class SourceFooter extends StatelessWidget {
   const SourceFooter({super.key});
 
@@ -30,7 +28,7 @@ class SourceFooter extends StatelessWidget {
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
               ),
               InkWell(
-                onTap: () => abrirLink(kFreeToGameUrl),
+                onTap: () => openLink(freeToGameUrl),
                 child: const Text(
                   'FreeToGame.com',
                   style: TextStyle(

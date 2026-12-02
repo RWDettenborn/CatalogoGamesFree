@@ -1,21 +1,24 @@
-import 'package:flutter/material.dart';
-import 'package:get/get.dart';
-
 import 'package:catalogo_games_free/components/game_grid.dart';
 import 'package:catalogo_games_free/components/source_footer.dart';
 import 'package:catalogo_games_free/components/state_views.dart';
 import 'package:catalogo_games_free/controllers/game_controller.dart';
-import 'package:catalogo_games_free/core/app_theme.dart';
-import 'package:catalogo_games_free/screens/game_detail_page.dart';
+import 'package:catalogo_games_free/screens/game_details.dart';
+import 'package:catalogo_games_free/utils/app_theme.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
-/// Lista pessoal de favoritos (RxList + Obx).
-class FavoritePage extends StatelessWidget {
-  const FavoritePage({super.key});
+class Favorites extends StatefulWidget {
+  const Favorites({super.key});
+
+  @override
+  State<Favorites> createState() => _FavoritesState();
+}
+
+class _FavoritesState extends State<Favorites> {
+  var controller = GameController.game;
 
   @override
   Widget build(BuildContext context) {
-    final c = GameController.to;
-
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -30,7 +33,7 @@ class FavoritePage extends StatelessWidget {
               const SizedBox(width: 10),
               const Text('Meus favoritos'),
               const SizedBox(width: 10),
-              if (c.favoritos.isNotEmpty)
+              if (controller.favorites.isNotEmpty)
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
@@ -39,7 +42,7 @@ class FavoritePage extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    '${c.favoritos.length}',
+                    '${controller.favorites.length}',
                     style: const TextStyle(fontSize: 13),
                   ),
                 ),
@@ -49,22 +52,22 @@ class FavoritePage extends StatelessWidget {
       ),
       bottomNavigationBar: const SourceFooter(),
       body: Obx(() {
-        if (c.favoritos.isEmpty) {
+        if (controller.favorites.isEmpty) {
           return MessageView(
-            icone: Icons.favorite_border,
-            corIcone: AppColors.danger,
-            titulo: 'Nenhum favorito ainda',
-            mensagem:
+            icon: Icons.favorite_border,
+            iconColor: AppColors.danger,
+            title: 'Nenhum favorito ainda',
+            message:
                 'Abra um jogo e toque em "Adicionar aos favoritos" para montar sua lista.',
-            textoBotao: 'Explorar jogos',
-            iconeBotao: Icons.storefront,
+            buttonText: 'Explorar jogos',
+            buttonIcon: Icons.storefront,
             onPressed: () => Get.back(),
           );
         }
         return GameGrid(
-          jogos: c.favoritos.toList(),
-          mostrarRemover: true,
-          onTapJogo: (jogo) => Get.to(() => GameDetailPage(jogo: jogo)),
+          games: controller.favorites.toList(),
+          showRemove: true,
+          onTapGame: (game) => Get.to(() => GameDetails(gameModel: game)),
         );
       }),
     );

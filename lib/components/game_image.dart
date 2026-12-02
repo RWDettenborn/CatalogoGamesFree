@@ -1,18 +1,14 @@
+import 'package:catalogo_games_free/utils/app_theme.dart';
 import 'package:flutter/material.dart';
 
-import 'package:catalogo_games_free/core/app_theme.dart';
-
-/// Imagem da internet com placeholder e tratamento de erro.
-/// webHtmlElementStrategy.prefer usa a tag <img> do navegador,
-/// evitando o bloqueio de CORS das imagens no Flutter Web.
 class GameImage extends StatelessWidget {
-  final String url;
+  final String image;
   final BoxFit fit;
   final double iconSize;
 
   const GameImage({
     super.key,
-    required this.url,
+    required this.image,
     this.fit = BoxFit.cover,
     this.iconSize = 40,
   });
@@ -22,7 +18,6 @@ class GameImage extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Fica atrás da imagem: aparece enquanto carrega ou se falhar
         Container(
           color: AppColors.card,
           alignment: Alignment.center,
@@ -32,13 +27,14 @@ class GameImage extends StatelessWidget {
             color: AppColors.textSecondary.withValues(alpha: 0.4),
           ),
         ),
-        if (url.isNotEmpty)
+        if (image.isNotEmpty)
           Image.network(
-            url,
+            image,
             fit: fit,
             webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
-            errorBuilder: (context, error, stackTrace) =>
-                const SizedBox.shrink(),
+            errorBuilder: (context, error, stackTrace) {
+              return const SizedBox.shrink();
+            },
           ),
       ],
     );

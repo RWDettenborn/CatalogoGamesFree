@@ -1,30 +1,53 @@
-import 'package:flutter/material.dart';
-import 'package:get/get.dart';
-
 import 'package:catalogo_games_free/components/featured_carousel.dart';
 import 'package:catalogo_games_free/components/filter_bar.dart';
 import 'package:catalogo_games_free/components/game_grid.dart';
+import 'package:catalogo_games_free/components/pagination_bar.dart';
 import 'package:catalogo_games_free/components/source_footer.dart';
 import 'package:catalogo_games_free/components/state_views.dart';
 import 'package:catalogo_games_free/controllers/game_controller.dart';
-import 'package:catalogo_games_free/core/app_theme.dart';
 import 'package:catalogo_games_free/models/game_model.dart';
-import 'package:catalogo_games_free/screens/favorite_page.dart';
-import 'package:catalogo_games_free/screens/game_detail_page.dart';
+import 'package:catalogo_games_free/screens/favorites.dart';
+import 'package:catalogo_games_free/screens/game_details.dart';
+import 'package:catalogo_games_free/utils/app_theme.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
-/// Tela inicial: GET /games, busca, filtros, destaques e grade de jogos.
-class GameListPage extends StatelessWidget {
-  const GameListPage({super.key});
+class Home extends StatefulWidget {
+  const Home({super.key, required this.title});
 
-  void _abrirDetalhes(GameModel jogo) {
-    Get.to(() => GameDetailPage(jogo: jogo));
+  final String title;
+
+  @override
+  State<Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<Home> {
+  var controller = GameController.game;
+
+  final GlobalKey<NestedScrollViewState> _scrollKey =
+      GlobalKey<NestedScrollViewState>();
+
+  @override
+  void initState() {
+    super.initState();
+    controller.listGames();
+  }
+
+  void _openDetails(GameModel game) {
+    Get.to(() => GameDetails(gameModel: game));
+  }
+
+  void _changePage(int page) {
+    controller.goToPage(page);
+    final innerController = _scrollKey.currentState?.innerController;
+    if (innerController != null && innerController.hasClients) {
+      innerController.jumpTo(0);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = GameController.to;
-    final larguraTela = MediaQuery.sizeOf(context).width;
-    final compacto = larguraTela < 640;
+    final compact = MediaQuery.sizeOf(context).width < 640;
 
     return Scaffold(
       appBar: AppBar(
@@ -33,11 +56,11 @@ class GameListPage extends StatelessWidget {
         title: Row(
           children: [
             const _Logo(),
-            if (!compacto) ...[
+            if (!compact) ...[
               const SizedBox(width: 12),
-              const Text(
-                'GAME HUB',
-                style: TextStyle(
+              Text(
+                widget.title.toUpperCase(),
+                style: const TextStyle(
                   fontWeight: FontWeight.w900,
                   letterSpacing: 2,
                   fontSize: 18,
@@ -51,7 +74,7 @@ class GameListPage extends StatelessWidget {
                 alignment: Alignment.centerLeft,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 460),
-                  child: const _CampoBusca(),
+                  child: const _SearchField(),
                 ),
               ),
             ),
@@ -61,15 +84,15 @@ class GameListPage extends StatelessWidget {
           IconButton(
             tooltip: 'Atualizar lista',
             icon: const Icon(Icons.refresh),
-            onPressed: () => c.carregarJogos(),
+            onPressed: () => controller.listGames(),
           ),
           Obx(
             () => IconButton(
               tooltip: 'Meus favoritos',
-              onPressed: () => Get.to(() => const FavoritePage()),
+              onPressed: () => Get.to(() => const Favorites()),
               icon: Badge(
-                isLabelVisible: c.favoritos.isNotEmpty,
-                label: Text('${c.favoritos.length}'),
+                isLabelVisible: controller.favorites.isNotEmpty,
+                label: Text('${controller.favorites.length}'),
                 backgroundColor: AppColors.danger,
                 child: const Icon(Icons.favorite_outline),
               ),
@@ -80,74 +103,92 @@ class GameListPage extends StatelessWidget {
       ),
       bottomNavigationBar: const SourceFooter(),
       body: NestedScrollView(
+        key: _scrollKey,
         headerSliverBuilder: (context, innerBoxIsScrolled) => [
-          // Destaques (some durante a busca)
           SliverToBoxAdapter(
             child: Obx(() {
-              final mostrar = c.busca.value.trim().isEmpty &&
-                  !c.carregando.value &&
-                  c.erro.value == null &&
-                  c.jogos.isNotEmpty;
-              if (!mostrar) return const SizedBox.shrink();
-              final destaques = c.jogos.take(5).toList();
+              final showFeatured = controller.searchText.value.trim().isEmpty &&
+                  !controller.isLoading.value &&
+                  controller.errorMessage.value == null &&
+                  controller.listGamesObs.isNotEmpty;
+              if (!showFeatured) return const SizedBox.shrink();
+              final featuredGames = controller.listGamesObs.take(5).toList();
               return FeaturedCarousel(
-                key: ValueKey(destaques.map((j) => j.id).join('-')),
-                destaques: destaques,
-                onAbrir: _abrirDetalhes,
+                key: ValueKey(featuredGames.map((game) => game.id).join('-')),
+                featuredGames: featuredGames,
+                onOpen: _openDetails,
               );
             }),
           ),
           const SliverToBoxAdapter(child: FilterBar()),
-          SliverToBoxAdapter(child: _CabecalhoSecao(controller: c)),
+          const SliverToBoxAdapter(child: _SectionHeader()),
         ],
         body: Obx(() {
-          if (c.carregando.value) {
+          if (controller.isLoading.value) {
             return const LoadingView();
           }
-          if (c.erro.value != null) {
-            return MessageView.erro(c.erro.value!, c.carregarJogos);
-          }
-
-          final visiveis = c.jogosVisiveis;
-
-          if (visiveis.isEmpty) {
-            final termo = c.busca.value.trim();
-            if (termo.isNotEmpty) {
-              return MessageView(
-                icone: Icons.search_off,
-                titulo: 'Nenhum jogo encontrado',
-                mensagem: 'Não há jogos com "$termo" no nome.',
-                textoBotao: 'Limpar busca',
-                iconeBotao: Icons.clear,
-                onPressed: c.limparBusca,
-              );
-            }
-            if (c.temFiltros) {
-              return MessageView(
-                icone: Icons.filter_alt_off,
-                titulo: 'Nenhum resultado',
-                mensagem: 'Nenhum jogo corresponde aos filtros escolhidos.',
-                textoBotao: 'Limpar filtros',
-                iconeBotao: Icons.filter_alt_off,
-                onPressed: c.limparFiltros,
-              );
-            }
-            return MessageView(
-              icone: Icons.videogame_asset_off,
-              titulo: 'Lista vazia',
-              mensagem: 'A API não retornou jogos no momento.',
-              textoBotao: 'Atualizar',
-              onPressed: c.carregarJogos,
+          if (controller.errorMessage.value != null) {
+            return MessageView.error(
+              controller.errorMessage.value!,
+              controller.listGames,
             );
           }
 
-          return RefreshIndicator(
-            onRefresh: c.carregarJogos,
-            child: GameGrid(
-              jogos: visiveis,
-              onTapJogo: _abrirDetalhes,
-              primary: true,
-            ),
+          final filteredGames = controller.filteredGames;
+
+          if (filteredGames.isEmpty) {
+            final term = controller.searchText.value.trim();
+            if (term.isNotEmpty) {
+              return MessageView(
+                icon: Icons.search_off,
+                title: 'Nenhum jogo encontrado',
+                message: 'Não há jogos com "$term" no nome.',
+                buttonText: 'Limpar busca',
+                buttonIcon: Icons.clear,
+                onPressed: controller.clearSearch,
+              );
+            }
+            if (controller.hasFilters) {
+              return MessageView(
+                icon: Icons.filter_alt_off,
+                title: 'Nenhum resultado',
+                message: 'Nenhum jogo corresponde aos filtros escolhidos.',
+                buttonText: 'Limpar filtros',
+                buttonIcon: Icons.filter_alt_off,
+                onPressed: controller.clearFilters,
+              );
+            }
+            return MessageView(
+              icon: Icons.videogame_asset_off,
+              title: 'Lista vazia',
+              message: 'A API não retornou jogos no momento.',
+              buttonText: 'Atualizar',
+              onPressed: controller.listGames,
+            );
+          }
+
+          return Column(
+            children: [
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: controller.listGames,
+                  child: GameGrid(
+                    games: controller.pagedGames,
+                    onTapGame: _openDetails,
+                    primary: true,
+                  ),
+                ),
+              ),
+              if (controller.totalPages > 1)
+                PaginationBar(
+                  currentPage: controller.page,
+                  totalPages: controller.totalPages,
+                  firstItem: controller.firstItem,
+                  lastItem: controller.lastItem,
+                  totalItems: filteredGames.length,
+                  onPageChanged: _changePage,
+                ),
+            ],
           );
         }),
       ),
@@ -176,31 +217,31 @@ class _Logo extends StatelessWidget {
   }
 }
 
-class _CampoBusca extends StatelessWidget {
-  const _CampoBusca();
+class _SearchField extends StatelessWidget {
+  const _SearchField();
 
   @override
   Widget build(BuildContext context) {
-    final c = GameController.to;
+    var controller = GameController.game;
+
     return SizedBox(
       height: 42,
       child: TextField(
-        controller: c.buscaController,
-        onChanged: c.atualizarBusca,
+        controller: controller.searchController,
+        onChanged: controller.searchGames,
         textInputAction: TextInputAction.search,
         style: const TextStyle(color: AppColors.textPrimary, fontSize: 14),
         decoration: InputDecoration(
           hintText: 'Buscar jogos pelo nome',
           hintStyle: const TextStyle(color: AppColors.textSecondary),
-          prefixIcon:
-              const Icon(Icons.search, color: AppColors.textSecondary),
+          prefixIcon: const Icon(Icons.search, color: AppColors.textSecondary),
           suffixIcon: Obx(
-            () => c.busca.value.isEmpty
+            () => controller.searchText.value.isEmpty
                 ? const SizedBox.shrink()
                 : IconButton(
                     tooltip: 'Limpar busca',
                     icon: const Icon(Icons.close, size: 18),
-                    onPressed: c.limparBusca,
+                    onPressed: controller.clearSearch,
                   ),
           ),
           filled: true,
@@ -224,18 +265,19 @@ class _CampoBusca extends StatelessWidget {
   }
 }
 
-class _CabecalhoSecao extends StatelessWidget {
-  final GameController controller;
-  const _CabecalhoSecao({required this.controller});
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader();
 
   @override
   Widget build(BuildContext context) {
-    final c = controller;
+    var controller = GameController.game;
+
     return Obx(() {
-      final termo = c.busca.value.trim();
-      final total = c.jogosVisiveis.length;
-      final titulo =
-          termo.isEmpty ? 'Jogos gratuitos' : 'Resultados para "$termo"';
+      final term = controller.searchText.value.trim();
+      final total = controller.filteredGames.length;
+      final title =
+          term.isEmpty ? 'Jogos gratuitos' : 'Resultados para "$term"';
+
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
         child: Row(
@@ -251,7 +293,7 @@ class _CabecalhoSecao extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                titulo,
+                title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -261,7 +303,8 @@ class _CabecalhoSecao extends StatelessWidget {
                 ),
               ),
             ),
-            if (!c.carregando.value && c.erro.value == null)
+            if (!controller.isLoading.value &&
+                controller.errorMessage.value == null)
               Text(
                 '$total ${total == 1 ? 'jogo' : 'jogos'}',
                 style: const TextStyle(color: AppColors.textSecondary),

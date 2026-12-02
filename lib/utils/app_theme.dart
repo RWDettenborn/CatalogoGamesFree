@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Paleta inspirada em lojas de jogos (Steam / Epic Games).
 class AppColors {
   static const Color bg = Color(0xFF0B0E13);
   static const Color surface = Color(0xFF12161D);
