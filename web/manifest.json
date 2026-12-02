@@ -1,12 +1,12 @@
 {
-    "name": "catalogo_games_free",
-    "short_name": "catalogo_games_free",
+    "name": "Game Hub",
+    "short_name": "Game Hub",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "Catalogo de games free",
-    "orientation": "portrait-primary",
+    "background_color": "#0B0E13",
+    "theme_color": "#0B0E13",
+    "description": "Catálogo de jogos gratuitos com dados da FreeToGame.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
